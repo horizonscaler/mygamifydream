@@ -32,7 +32,7 @@ const userSchema = new mongoose.Schema({
   },
   coins: {
     type: Number,
-    default: 0
+    default: 200
   },
   streak: {
     type: Number,

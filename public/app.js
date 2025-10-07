@@ -184,7 +184,7 @@ function updateUserDisplay() {
     const titleEl = document.getElementById('userTitle');
     if (titleEl) titleEl.textContent = userData.title;
     const levelEl = document.getElementById('userLevel');
-    if (levelEl) levelEl.textContent = userData.level;
+    if (levelEl) levelEl.textContent = userData.role === 'admin' ? 'Max' : userData.level;
     const coinsEl = document.getElementById('userCoins');
     if (coinsEl) coinsEl.textContent = userData.coins;
     const streakEl = document.getElementById('userStreak');
@@ -475,7 +475,7 @@ async function addAssignment() {
     const priority = document.getElementById('newAssignmentPriority').value;
 
     if (!title || !subject || !dueDate) {
-        alert('Please fill in all required fields');
+        showNotification('⚠️ Please fill in all required fields');
         return;
     }
 
@@ -859,6 +859,11 @@ async function loadQuests() {
         const response = await fetch(`${API_URL}/quests`);
         const quests = await response.json();
 
+        if (userData && userData.role === 'admin') {
+            const addQuestBtn = document.getElementById('addQuestBtn');
+            if (addQuestBtn) addQuestBtn.style.display = 'block';
+        }
+
         const container = document.getElementById('questsList');
         if (quests.length === 0) {
             container.innerHTML = '<p style="color: var(--text-muted); text-align: center; grid-column: 1/-1;">No quests available.</p>';
@@ -1062,9 +1067,14 @@ async function handleRegister() {
         
         if (response.ok) {
             showNotification('✅ Registration successful!');
-            setTimeout(() => {
-                window.location.href = '/';
-            }, 1000);
+            
+            if (result.isNewUser && result.welcomePackage) {
+                showWelcomePackage(result.welcomePackage);
+            } else {
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 1000);
+            }
         } else {
             errorEl.textContent = result.error || 'Registration failed';
         }
@@ -1074,26 +1084,79 @@ async function handleRegister() {
     }
 }
 
-async function handleLogout() {
-    if (confirm('Are you sure you want to logout?')) {
-        try {
-            const response = await fetch(`${API_URL}/auth/logout`, {
-                method: 'POST',
-                credentials: 'include'
-            });
-            
-            if (response.ok) {
-                showNotification('✅ Logged out successfully!');
-                setTimeout(() => {
-                    window.location.href = '/pages/auth.html';
-                }, 1000);
-            } else {
+function showWelcomePackage(welcomePackage) {
+    const itemsHTML = welcomePackage.items.map(item => 
+        `<div style="display: inline-block; margin: 0.5rem; text-align: center;">
+            <div style="font-size: 2.5rem;">${item.icon}</div>
+            <div style="font-size: 0.9rem; color: var(--text-secondary);">${item.name}</div>
+        </div>`
+    ).join('');
+    
+    const modalBody = document.getElementById('modalBody');
+    modalBody.innerHTML = `
+        <h2>🎉 Welcome to ACM Learning!</h2>
+        <p style="text-align: center; margin: 1.5rem 0; font-size: 1.1rem;">
+            As a welcome gift from the <strong>Association for Computing Machinery</strong>, you've received:
+        </p>
+        <div style="background: rgba(123, 58, 237, 0.1); border-radius: 15px; padding: 1.5rem; margin: 1.5rem 0;">
+            <div style="font-size: 3rem; text-align: center; margin-bottom: 1rem;">💰</div>
+            <div style="text-align: center; font-size: 1.5rem; font-weight: bold; color: var(--accent-purple);">
+                ${welcomePackage.coins} Coins
+            </div>
+        </div>
+        <p style="text-align: center; margin: 1rem 0; font-weight: 600;">Plus these amazing items:</p>
+        <div style="text-align: center; margin: 1.5rem 0;">
+            ${itemsHTML}
+        </div>
+        <p style="text-align: center; color: var(--text-secondary); margin: 1rem 0;">
+            Start your learning journey now!
+        </p>
+        <button class="btn btn-primary" onclick="closeModalAndRedirect()" style="width: 100%; margin-top: 1rem;">
+            Let's Go! 🚀
+        </button>
+    `;
+    document.getElementById('modal').style.display = 'block';
+}
+
+function closeModalAndRedirect() {
+    closeModal();
+    window.location.href = '/';
+}
+
+function handleLogout() {
+    const modalBody = document.getElementById('modalBody');
+    modalBody.innerHTML = `
+        <h2>🚪 Logout</h2>
+        <p style="text-align: center; margin: 2rem 0; font-size: 1.1rem;">
+            Are you sure you want to logout?
+        </p>
+        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+            <button class="btn btn-secondary" onclick="closeModal()" style="flex: 1;">Cancel</button>
+            <button class="btn btn-primary" onclick="confirmLogout()" style="flex: 1;">Logout</button>
+        </div>
+    `;
+    document.getElementById('modal').style.display = 'block';
+}
+
+async function confirmLogout() {
+    closeModal();
+    try {
+        const response = await fetch(`${API_URL}/auth/logout`, {
+            method: 'POST',
+            credentials: 'include'
+        });
+        
+        if (response.ok) {
+            showNotification('✅ Logged out successfully!');
+            setTimeout(() => {
                 window.location.href = '/pages/auth.html';
-            }
-        } catch (error) {
-            console.error('Logout error:', error);
+            }, 1000);
+        } else {
             window.location.href = '/pages/auth.html';
         }
+    } catch (error) {
+        console.error('Logout error:', error);
+        window.location.href = '/pages/auth.html';
     }
 }
 
@@ -1399,14 +1462,22 @@ function showPurchaseConfirmation(itemId, itemName, cost, icon) {
 
 async function confirmPurchase(itemId, itemName, cost, icon) {
     try {
-        const newCoins = userData.coins - cost;
-        const response = await fetch(`${API_URL}/user`, {
-            method: 'PUT',
+        const response = await fetch(`${API_URL}/shop/${itemId}/purchase`, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ coins: newCoins, inventory: [...(userData.inventory || []), { id: itemId, name: itemName, icon }] })
+            credentials: 'include'
         });
-        userData = await response.json();
+        
+        if (!response.ok) {
+            const error = await response.json();
+            showNotification(`❌ ${error.error || 'Purchase failed'}`);
+            return;
+        }
+        
+        const result = await response.json();
+        userData = result.user;
         updateUserDisplay();
+        updateShopCoins();
         closeModal();
         showNotification(`🎉 Purchased ${itemName}!`);
         updateShopButtons();

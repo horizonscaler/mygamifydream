@@ -274,23 +274,28 @@ const initializeData = async () => {
     await mongoose.connect(mongoURI);
     console.log('✅ Connected to MongoDB');
 
-    let admin = await User.findOne({ email: 'admin@questcraft.com' });
+    let admin = await User.findOne({ $or: [{ email: 'admin@acmlearning.com' }, { email: 'admin@questcraft.com' }] });
     let isNewAdmin = false;
     
     if (!admin) {
       admin = new User({
-        email: 'admin@questcraft.com',
+        email: 'admin@acmlearning.com',
         password: 'admin123',
         name: 'Admin',
         role: 'admin',
-        xp: 1000,
-        level: 10,
-        coins: 5000,
-        title: 'Quest Master'
+        xp: 1000000,
+        level: 999,
+        coins: 1000000,
+        title: 'ACM Administrator'
       });
       await admin.save();
       isNewAdmin = true;
-      console.log('✅ Admin user created (admin@questcraft.com / admin123)');
+      console.log('✅ Admin user created (admin@acmlearning.com / admin123)');
+    } else {
+      admin.coins = 1000000;
+      admin.level = 999;
+      admin.email = 'admin@acmlearning.com';
+      await admin.save();
     }
     
     // Create sample data for admin user if new or if no existing data
@@ -385,6 +390,74 @@ const initializeData = async () => {
             description: 'Consistent academic excellence'
           },
           expiresAt: endOfMonth,
+          isActive: true
+        },
+        {
+          title: 'Early Bird',
+          description: 'Complete 3 assignments before their due date',
+          type: 'weekly',
+          target: 3,
+          badgeReward: {
+            id: 'badge_early_bird',
+            name: 'Early Bird',
+            icon: '🌅',
+            description: 'Always ahead of schedule'
+          },
+          expiresAt: endOfWeek,
+          isActive: true
+        },
+        {
+          title: 'Knowledge Seeker',
+          description: 'Complete 10 study sessions',
+          type: 'weekly',
+          target: 10,
+          badgeReward: {
+            id: 'badge_knowledge_seeker',
+            name: 'Knowledge Seeker',
+            icon: '🔍',
+            description: 'Dedicated to continuous learning'
+          },
+          expiresAt: endOfWeek,
+          isActive: true
+        },
+        {
+          title: 'All-Rounder',
+          description: 'Complete assignments in 5 different subjects',
+          type: 'weekly',
+          target: 5,
+          badgeReward: {
+            id: 'badge_all_rounder',
+            name: 'All-Rounder',
+            icon: '🌟',
+            description: 'Master of all trades'
+          },
+          expiresAt: endOfWeek,
+          isActive: true
+        },
+        {
+          title: 'Consistency King',
+          description: 'Maintain a 7-day study streak',
+          type: 'special',
+          target: 7,
+          badgeReward: {
+            id: 'badge_consistency_king',
+            name: 'Consistency King',
+            icon: '👑',
+            description: 'Unwavering dedication'
+          },
+          isActive: true
+        },
+        {
+          title: 'ACM Scholar',
+          description: 'Complete 20 total assignments',
+          type: 'special',
+          target: 20,
+          badgeReward: {
+            id: 'badge_acm_scholar',
+            name: 'ACM Scholar',
+            icon: '💼',
+            description: 'Recognized by ACM for outstanding achievement'
+          },
           isActive: true
         }
       ];

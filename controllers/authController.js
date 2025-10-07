@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const ShopItem = require('../models/ShopItem');
 const { createSampleDataForUser } = require('../utils/sampleData');
 
 exports.register = async (req, res) => {
@@ -17,15 +18,32 @@ exports.register = async (req, res) => {
       role: 'user'
     });
 
+    try {
+      const shopItems = await ShopItem.find({ isAvailable: true });
+      if (shopItems.length >= 4) {
+        const shuffled = shopItems.sort(() => 0.5 - Math.random());
+        const selectedItems = shuffled.slice(0, 4);
+        
+        user.inventory = selectedItems.map(item => ({
+          itemId: item._id.toString(),
+          name: item.name,
+          type: item.type,
+          icon: item.icon,
+          purchasedAt: new Date(),
+          isUsed: false
+        }));
+      }
+    } catch (error) {
+      console.error('Error adding welcome package items:', error);
+    }
+
     await user.save();
 
-    // Create sample data for new user
     try {
       await createSampleDataForUser(user._id, user.name);
       console.log(`✅ Sample data created for new user: ${user.name} (${user.email})`);
     } catch (error) {
       console.error('Error creating sample data for new user:', error);
-      // Don't fail registration if sample data creation fails
     }
 
     req.session.userId = user._id;
@@ -33,6 +51,11 @@ exports.register = async (req, res) => {
 
     res.json({
       message: 'Registration successful',
+      isNewUser: true,
+      welcomePackage: {
+        coins: 200,
+        items: user.inventory
+      },
       user: {
         id: user._id,
         email: user.email,
